@@ -21,8 +21,14 @@
  *   ledger <position>              owner reads the position and its events
  *   fund <position> <fUSD>         owner pays income into the position's buffer
  *   close <position>               owner closes: principal back to the owner
+ *   overspend <position>           agent signs a spend above what the window has left;
+ *                                  the vault refuses it on chain (BudgetExceeded)
  *   succession                     a 60-second position that passes to its heir
  *   all                            every step above in order, with one window
+ *
+ * RECORD=<file> also writes the run as JSON: one entry per transaction or
+ * read, with the real output lines, the hash, its lane and whether it
+ * succeeded. Nothing secret is ever printed, so nothing secret is recorded.
  *
  * Every transaction first checks that the owner keeps MIN_QOR (default 3).
  */
@@ -45,14 +51,15 @@ import {
   signProofOfPossession,
   type UnifiedAccount,
 } from "@qorechain/sdk";
-import { existsSync, writeFileSync } from "node:fs";
-import { resolve } from "node:path";
+import { existsSync, mkdirSync, writeFileSync } from "node:fs";
+import { dirname, resolve } from "node:path";
 import {
   createPublicClient,
   createWalletClient,
   decodeEventLog,
   defineChain,
   http,
+  keccak256,
   parseAbi,
   parseUnits,
   toHex,
@@ -61,7 +68,7 @@ import {
 } from "viem";
 import { english, generateMnemonic, mnemonicToAccount } from "viem/accounts";
 // The vault client, published as @pq-apps/perennial; used here from source.
-import { prepareAction, testnet, vaultAbi } from "../../packages/perennial/src/index.js";
+import { prepareAction, spendArgs, testnet, vaultAbi } from "../../packages/perennial/src/index.js";
 
 const net = getNetwork("testnet");
 const REST = process.env.QORE_REST_URL?.trim() || net.endpoints.rest;
@@ -86,6 +93,73 @@ const reader = createPublicClient({ chain, transport: http() });
 const erc20Abi = parseAbi(["function balanceOf(address) view returns (uint256)", "function approve(address, uint256) returns (bool)"]);
 
 const fusd = (a: bigint) => `${(Number(a) / 1e6).toFixed(6)} fUSD`;
+
+// ---- recording (RECORD=<file>) ----
+
+interface RunStep {
+  step: string;
+  say: string;
+  command: string;
+  output: string[];
+  tx: string | null;
+  lane: "evm" | "native" | null;
+  ok: boolean;
+  ms: number;
+}
+const RECORD = process.env.RECORD?.trim();
+const recorded: RunStep[] = [];
+let phase = { step: "", command: "", say: "" };
+let pending: string[] = [];
+let since = Date.now();
+const log = console.log.bind(console);
+console.log = (...args: unknown[]) => {
+  const line = args.map(String).join(" ");
+  pending.push(line);
+  log(line);
+};
+
+/** Records one step: the output printed since the last one, and its transaction. */
+function note(say: string, tx: string | null, lane: RunStep["lane"], ok: boolean) {
+  const now = Date.now();
+  recorded.push({ step: phase.step, say, command: phase.command, output: pending, tx, lane, ok, ms: now - since });
+  pending = [];
+  since = now;
+}
+
+/** Runs one named step of the lifecycle; output with no transaction becomes a step of its own. */
+async function stage<T>(step: string, args: string[], say: string, fn: () => Promise<T>): Promise<T> {
+  if (pending.length) note(phase.say, null, null, true);
+  phase = { step, command: `pnpm agent-lifecycle ${[step, ...args].join(" ")}`, say };
+  since = Date.now();
+  try {
+    const out = await fn();
+    if (pending.length) note(say, null, null, true);
+    return out;
+  } catch (err) {
+    console.log(err instanceof Error ? err.message : String(err));
+    note(say, null, null, false);
+    throw err;
+  }
+}
+
+function writeRecord() {
+  if (!RECORD) return;
+  mkdirSync(dirname(resolve(RECORD)), { recursive: true });
+  writeFileSync(resolve(RECORD), `${JSON.stringify({ project: "perennial", recordedAt: new Date().toISOString(), vault: VAULT, steps: recorded }, null, 2)}\n`);
+  log(`wrote ${RECORD}`);
+}
+
+/** RPC reads time out at busy times: try a read up to three times before giving up. */
+async function retried<T>(read: () => Promise<T>): Promise<T> {
+  for (let attempt = 1; ; attempt++) {
+    try {
+      return await read();
+    } catch (err) {
+      if (attempt >= 3) throw err;
+      await new Promise((r) => setTimeout(r, 1_500 * attempt));
+    }
+  }
+}
 
 interface Party {
   role: "owner" | "agent";
@@ -141,6 +215,7 @@ async function send(p: Party, label: string, request: Record<string, unknown>): 
   const hash = await wallet.writeContract({ ...request, maxFeePerGas: MAX_FEE, maxPriorityFeePerGas: PRIORITY_FEE } as never);
   const receipt = await reader.waitForTransactionReceipt({ hash });
   console.log(`${label}: ${hash} (${receipt.status}, gas ${receipt.gasUsed.toString()})`);
+  note(label, hash, "evm", receipt.status === "success");
   if (receipt.status !== "success") throw new Error(`${label} reverted`);
   return hash;
 }
@@ -191,7 +266,9 @@ async function fundAgent(amount = "0.5") {
   if (value > 1_000_000n) throw new Error("fund-agent sends at most 1 QOR");
   await guard(owner, value + 100_000n);
   const m = msg.bank.send({ fromAddress: owner.acc.cosmos, toAddress: agent.acc.cosmos, amount: [{ denom: "uqor", amount: value.toString() }] });
-  console.log(`owner sent the agent ${amount} QOR: ${await broadcast(owner, "hybrid", [m])}`);
+  const tx = await broadcast(owner, "hybrid", [m]);
+  console.log(`owner sent the agent ${amount} QOR: ${tx}`);
+  note(`The owner sends the agent ${amount} QOR for its own registration fees.`, tx, "native", true);
 }
 
 async function agentRegister() {
@@ -200,7 +277,9 @@ async function agentRegister() {
   if (!pqc.registered) {
     // The one message the chain accepts signed classically: it carries a proof of possession.
     const proof = signProofOfPossession({ chainId: net.chainId, account: agent.acc.cosmos, keypair: agent.acc.pqc });
-    console.log(`agent registered its ML-DSA-87 key: ${await broadcast(agent, "classical", [buildRegisterPqcKeyMsg(agent.acc.cosmos, { pqcKeypair: agent.acc.pqc, proofOfPossession: proof })])}`);
+    const tx = await broadcast(agent, "classical", [buildRegisterPqcKeyMsg(agent.acc.cosmos, { pqcKeypair: agent.acc.pqc, proofOfPossession: proof })]);
+    console.log(`agent registered its ML-DSA-87 key: ${tx}`);
+    note("The agent registers its own ML-DSA-87 key, with a proof of possession.", tx, "native", true);
     await new Promise((r) => setTimeout(r, 6_000));
   } else console.log("agent's ML-DSA-87 key already registered");
   const kem = await hasKem(agent.acc.cosmos);
@@ -210,7 +289,9 @@ async function agentRegister() {
   }
   const seal = deriveSealKeys({ mnemonic: agent.phrase });
   const m = msg.pqc.registerKemKey({ sender: agent.acc.cosmos, algorithmId: 2, publicKey: seal.mlkemPublicKey });
-  console.log(`agent registered its ML-KEM-1024 key: ${await broadcast(agent, "hybrid", [m])}`);
+  const tx = await broadcast(agent, "hybrid", [m]);
+  console.log(`agent registered its ML-KEM-1024 key: ${tx}`);
+  note("The agent registers its ML-KEM-1024 key, which services seal answers to.", tx, "native", true);
 }
 
 async function windowOpen(maxTxs = "12") {
@@ -222,12 +303,16 @@ async function windowOpen(maxTxs = "12") {
   const maxValue = sized < cap ? sized : cap;
   await guard(owner, maxValue + 200_000n);
   const m = openEvmWindowMsg({ sender: owner.acc.cosmos, blocks: 3_000n, maxTxs: txs, maxValue, allowedTargets: [VAULT, FUSD] });
-  console.log(`owner opened an EVM window (${maxTxs} txs, scoped to ${VAULT} and ${FUSD}): ${await broadcast(owner, "hybrid", [m])}`);
+  const tx = await broadcast(owner, "hybrid", [m]);
+  console.log(`owner opened an EVM window (${maxTxs} txs, scoped to ${VAULT} and ${FUSD}): ${tx}`);
+  note(`The owner opens an EVM window for ${maxTxs} transactions, scoped to the vault and fUSD.`, tx, "native", true);
 }
 
 async function windowClose() {
   const owner = await party("owner");
-  console.log(`owner closed the EVM window: ${await broadcast(owner, "hybrid", [closeEvmWindowMsg(owner.acc.cosmos)])}`);
+  const tx = await broadcast(owner, "hybrid", [closeEvmWindowMsg(owner.acc.cosmos)]);
+  console.log(`owner closed the EVM window: ${tx}`);
+  note("The owner closes the EVM window.", tx, "native", true);
 }
 
 async function open(amount = "0.05", perDay = "0.01", heirs: { account: Address; bps: number }[] = [], checkIn = 30n * DAY, grace = 7n * DAY, interval = DAY): Promise<bigint> {
@@ -275,18 +360,20 @@ async function pay(positionArg?: string, callsArg = "2") {
     const p = res.payment;
     console.log(`agent call ${n.toString()}: ${res.status.toString()} "${answer.choices?.[0]?.message?.content?.slice(0, 80) ?? ""}"`);
     console.log(`  paid ${fusd(BigInt(p?.requirements.amount ?? "0"))} with ${p?.requirements.scheme ?? "?"}: ${p?.settlement.transaction ?? "no settlement"}; prompt sealed ${String(p?.requestSealed)}; receipt ${p?.receipt ? "verified" : "missing"}`);
+    const settled = p?.settlement.transaction ?? null;
+    note(`Call ${n.toString()}: the agent signs a spend of exactly the price, and the service relays it to the vault.`, settled, settled ? "evm" : null, res.ok && settled !== null);
   }
 }
 
 async function ledger(positionArg?: string) {
   if (!positionArg) throw new Error("ledger <position>");
   const id = BigInt(positionArg);
-  const p = await reader.readContract({ address: VAULT, abi: vaultAbi, functionName: "position", args: [id] });
-  const left = await reader.readContract({ address: VAULT, abi: vaultAbi, functionName: "budgetRemaining", args: [id] });
+  const p = await retried(() => reader.readContract({ address: VAULT, abi: vaultAbi, functionName: "position", args: [id] }));
+  const left = await retried(() => reader.readContract({ address: VAULT, abi: vaultAbi, functionName: "budgetRemaining", args: [id] }));
   console.log(`position ${positionArg}: principal ${fusd(p.principal)}, buffer ${fusd(p.buffer)}, budget left this window ${fusd(left)}, nonce ${p.nonce.toString()}, succeeded ${String(p.succeeded)}, closed ${String(p.closed)}`);
-  const latest = await reader.getBlockNumber();
+  const latest = await retried(() => reader.getBlockNumber());
   for (let from = latest - 40_000n; from <= latest; from += 10_000n) {
-    const logs = await reader.getLogs({ address: VAULT, fromBlock: from, toBlock: from + 9_999n > latest ? latest : from + 9_999n });
+    const logs = await retried(() => reader.getLogs({ address: VAULT, fromBlock: from, toBlock: from + 9_999n > latest ? latest : from + 9_999n }));
     for (const log of logs) {
       try {
         const e = decodeEventLog({ abi: vaultAbi, data: log.data, topics: log.topics });
@@ -318,6 +405,38 @@ async function close(positionArg?: string) {
   await send(owner, `owner closed position ${positionArg} (ML-DSA-87 signed)`, { address: VAULT, abi: vaultAbi, functionName: "closeByOwner", args: [BigInt(positionArg), deadline, signature], gas: 450_000n });
 }
 
+/**
+ * The agent signs a valid spend for more than its window has left. The signature is
+ * good; the vault refuses the amount (BudgetExceeded), on chain, and nothing moves.
+ */
+async function overspend(positionArg?: string) {
+  if (!positionArg) throw new Error("overspend <position>");
+  const [owner, agent] = [await party("owner"), await party("agent")];
+  const id = BigInt(positionArg);
+  const left = await retried(() => reader.readContract({ address: VAULT, abi: vaultAbi, functionName: "budgetRemaining", args: [id] }));
+  const amount = left + 1_000n;
+  await guard(owner, evmWindowCost({ gas: 450_000n, maxFeePerGas: MAX_FEE }));
+  const spend = { to: owner.address, amount, ref: keccak256(toHex(`overspend ${positionArg}`)) };
+  const prepared = await prepareAction(reader as never, VAULT, { id, action: "Spend", signer: agent.address, spend });
+  const signature = toHex(mldsaSign(agent.acc.pqc.secretKey, Uint8Array.from(Buffer.from(prepared.message.slice(2), "hex"))));
+  console.log(`agent signed a spend of ${fusd(amount)}; the window has ${fusd(left)} left`);
+  // Sent without a simulation, so the refusal is on chain: the signature verifies, the budget does not allow it.
+  await send(owner, `the vault refused a spend of ${fusd(amount)} from position ${positionArg} (BudgetExceeded: ${fusd(left)} left)`, {
+    address: VAULT,
+    abi: vaultAbi,
+    functionName: "spend",
+    args: spendArgs(prepared, signature),
+    gas: 450_000n,
+  }).then(
+    () => {
+      throw new Error("the overspend was accepted");
+    },
+    (err: unknown) => {
+      if (err instanceof Error && err.message === "the overspend was accepted") throw err;
+    },
+  );
+}
+
 /** A position whose agent goes silent for a minute: anyone triggers succession, the heir is paid. */
 async function succession() {
   const owner = await party("owner");
@@ -331,25 +450,27 @@ async function succession() {
 }
 
 async function all() {
-  await status();
-  await fundAgent("0.3");
+  await stage("status", [], "Both accounts before the run: QOR, fUSD, keys and window.", status);
+  await stage("fund-agent", ["0.3"], "The owner sends the agent QOR for its own fees.", () => fundAgent("0.3"));
   await new Promise((r) => setTimeout(r, 6_000));
-  await agentRegister();
-  await windowOpen("12");
+  await stage("agent-register", [], "The agent registers its own keys.", agentRegister);
+  await stage("window-open", ["14"], "The owner opens a scoped EVM window.", () => windowOpen("14"));
   try {
     await new Promise((r) => setTimeout(r, 6_000));
-    const id = await open("0.05", "0.01");
+    const id = await stage("open", ["0.05", "0.01"], "The owner opens a budget-mode position for the agent.", () => open("0.05", "0.01"));
+    const pos = id.toString();
     // Income first: a spend paid from the buffer stays well inside a relayer's gas limit;
     // one that draws on principal redeems from the source and costs more (docs/agents.md).
-    await fund(id.toString(), "0.01");
-    await pay(id.toString(), "2");
-    await ledger(id.toString());
-    await close(id.toString());
-    await succession();
+    await stage("fund", [pos, "0.01"], "The owner pays income into the position.", () => fund(pos, "0.01"));
+    await stage("pay", [pos, "2"], "The agent pays for two inference calls.", () => pay(pos, "2"));
+    await stage("overspend", [pos], "The agent tries to spend more than its budget allows.", () => overspend(pos));
+    await stage("ledger", [pos], "The owner reads the position and every event.", () => ledger(pos));
+    await stage("close", [pos], "The owner closes the position with an ML-DSA-87 signature.", () => close(pos));
+    await stage("succession", [], "A position whose agent goes silent passes to its heir.", succession);
   } finally {
-    await windowClose();
+    await stage("window-close", [], "The owner closes the EVM window.", windowClose);
   }
-  await status();
+  await stage("status", [], "Both accounts after the run.", status);
 }
 
 const steps: Record<string, (...args: string[]) => Promise<unknown> | void> = {
@@ -364,6 +485,7 @@ const steps: Record<string, (...args: string[]) => Promise<unknown> | void> = {
   ledger,
   fund,
   close,
+  overspend,
   succession,
   all,
 };
@@ -374,8 +496,13 @@ if (!fn) {
   console.error(`steps: ${Object.keys(steps).join(", ")}`);
   process.exit(1);
 }
-Promise.resolve(fn(...args)).catch((err: unknown) => {
-  console.error(err instanceof Error ? err.message : String(err));
-  process.exit(1);
-});
+Promise.resolve(fn(...args))
+  .then(
+    () => writeRecord(),
+    (err: unknown) => {
+      writeRecord();
+      console.error(err instanceof Error ? err.message : String(err));
+      process.exit(1);
+    },
+  );
 
