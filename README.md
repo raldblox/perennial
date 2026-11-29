@@ -5,9 +5,22 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![Built on QoreChain](https://build.qorechain.io/badge/perennial.svg)](https://build.qorechain.io/p/perennial)
 
-![Perennial: an inference budget an agent spends and nobody can steal](docs/assets/cover.png)
+![Perennial: fund it once, it keeps paying](docs/assets/cover.png)
 
-**An inference budget your AI agent spends and nobody can steal.**
+**Fund it once. It keeps paying.**
+
+An inference budget your AI agent spends and nobody can steal, renewing from
+yield, safe after Q-Day. It lasts in two ways:
+
+- **In money.** In a yield vault the agent spends only what the deposit
+  earns, so the budget renews every period, indefinitely while the yield
+  covers the spend. On the testnet the yield is simulated; QoreChain pays
+  none today, so budget mode spends the deposit itself, at a capped rate.
+- **In security.** Every instruction needs an ML-DSA-87 signature checked in
+  the contract. A classical key recovered by a quantum computer moves
+  nothing, and with no admin and no upgrade path, nobody can switch it off.
+
+If the agent stops, the budget passes to its heirs.
 
 **Developer docs: [perennial-docs.vercel.app](https://perennial-docs.vercel.app)**: a
 local quickstart with no account and no funds, a guide per task, the API of
