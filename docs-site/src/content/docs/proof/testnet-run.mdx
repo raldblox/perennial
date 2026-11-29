@@ -1,0 +1,122 @@
+---
+title: A recorded testnet run
+description: An agent's whole life on the QoreChain testnet, from keys to succession, with every transaction.
+---
+
+import { Steps } from "@astrojs/starlight/components";
+
+On 22 and 23 November 2026, an owner funded a fresh agent, the agent paid for two inference calls from its budget, and the owner closed the position. A second position then passed to its heir after the agent went silent. Every step below is a real transaction on the QoreChain testnet.
+
+- Owner: `0x825c2e0282c4681fad2f99F514d3D3003cd27432`
+- Agent: `0xc83B5f64E50C81c2152FE6b1C1908b48F3086bA4` (`qor1eqa47e89pjquy9f0u6curyytfress6ay4lkr8n`), a new account
+- Vault: no yield, `0x76DAC5461fF361f911e5F39810c9455a6180C180`
+
+Native transactions are 64 hex characters; look them up at `https://api-testnet.qore.host/cosmos/tx/v1beta1/txs/<hash>`. EVM transactions start with `0x`; check them with `cast receipt <hash> --rpc-url https://evm-testnet.qore.host`.
+
+## The agent gets its keys
+
+<Steps>
+
+1. **The owner sends the agent 0.3 QOR** for its registration fees.
+   `57501D27EE32DCAE39C2CD1709417AA437D11A9B9386C6AC0A3BEF8689B88D51`
+2. **The agent registers its ML-DSA-87 key**, with a proof of possession.
+   `5FE5DE28D76194EBE6B904E0B979B5F3CD934B5DF5BD1D6B33AE96B1F267CF82`
+3. **The agent registers its ML-KEM-1024 key**, which services seal answers to.
+   `4E2D34FCBB8CEFFD94757AF71DD3CDE4A40D4AAD0F7D5D8A0E78E0F68CA93FCD`
+
+</Steps>
+
+## The owner opens a budget
+
+<Steps>
+
+1. **EVM window**, 12 transactions, scoped to the vault and fUSD.
+   `60DADA8C1EC55F38442C79F7A2D240017652B38780DDD30E9EC587B43B3DB10A`
+2. **Approve exactly 0.05 fUSD.**
+   `0xcb5f13fb8935e9324fc2922a02ca0fbc3229e1310a141d05e714773c9cc88497`
+3. **Open position 2 for the agent**: 0.05 fUSD, budget mode, 0.01 fUSD a day, owner as heir.
+   `0x38d5071101300afe2914b82b42df01289675eb71f5f2633726e3ce1c28778c8e`
+
+</Steps>
+
+## A failure, and its fix
+
+<Steps>
+
+1. **A spend drawing on principal runs out of gas** at the relayer's 350,000 limit. Reverted; nothing paid.
+   `0xbacd85244ff115139ef555e01ab93fa42e09ffc2cf8c1bc497453c53eca75d26`
+2. **Close that window; open a new one.**
+   `19CBCB47E343AC4B43A783B141721918427F6C171068BC671CB9850A67B27269`, `1DC95BD2DFB0AFD999EF1C654B275D92AD6FE51548B495BBA2C38FA8B3F97475`
+3. **Approve and `fund` 0.01 fUSD**, so spends come from the buffer.
+   `0x024f388b46286503f5e17141d835d37f811a81404099b5cf09c204a4b2ee8d4a`, `0x662510cbd48da17092ca1ff4f2768670465fd12d0d9141e636710ab2db272c77`
+
+</Steps>
+
+## The agent pays for inference
+
+Each call: the service asks for payment, the agent signs a `spend` of exactly that price with its ML-DSA-87 key, and the service relays it.
+
+<Steps>
+
+1. **Call 1: `spend` 0.002 fUSD**, `ref 0x286213f2…22a9`.
+   `0xdfbf4dbf7226377448ba5b345527bf2ccffc40b30f33a319ca1e84a0f41d9a67`
+2. **Call 2: `spend` 0.002 fUSD**, `ref 0xea53205e…a202`.
+   `0xf4f936b9062a1887b0a4da6548bda32a7a875107025e0bdd7f34674cf757d8eb`
+3. **The owner closes position 2**, signed with ML-DSA-87. Principal 0.05 to the owner, buffer 0.006 to the agent.
+   `0x83c58c3247fbac79868da0940fc6fcbb700639568824374917af613aeb104ce2`
+
+</Steps>
+
+## The agent goes silent: succession
+
+<Steps>
+
+1. **Approve and open position 3**: 0.01 fUSD, check-in period 60 seconds, no grace, 0.001 fUSD a minute, owner as heir.
+   `0x45453530d167279c80a0675f758a67432713f47739689b5d13cce3a43b78d219`, `0xa7222a2125a9fa65ebde4d5dafc83fc10356693574c7f597f9edec3569f56e0b`
+2. **75 seconds without the agent. Anyone triggers succession.**
+   `0x7fd324942a665b3bad358c3a19335d894e6fd4cb4f57f3bd2d1a06131fc2c27f`
+3. **`distribute`: 0.001 fUSD from principal to the heir.**
+   `0xf21eca8fce3ff7a5a613aa98ebc49383fb5b70a86d4945391190aba6cd3a60e5`
+4. **The owner closes position 3; the window is closed.**
+   `0x5bc9bdab4c44d7c7d04f0dd28218b3376cb38c7bc63e81b1d6f8a59d8e0b33f9`, `37120F91ACE00F22F42F85846ADF89CFAC845AB81936164256CEF6D6EE8DD0A2`
+
+</Steps>
+
+## Balances
+
+| | Before | After |
+|---|---|---|
+| Owner, QOR | 4.656276 | 3.575140 (0.3 to the agent, two windows, the reverted spend, fees) |
+| Owner, fUSD | 219.096933 | 219.090933 |
+| Agent, QOR | 0 | 0.1 |
+| Agent, fUSD | 0 | 0.006 |
+
+The script that ran it is [`contracts/scripts/agent-lifecycle.ts`](https://github.com/raldblox/perennial/blob/main/contracts/scripts/agent-lifecycle.ts). It stops before any transaction that could leave the owner below 3 QOR.
+
+<details>
+<summary>Raw: every transaction in order</summary>
+
+```text
+57501D27EE32DCAE39C2CD1709417AA437D11A9B9386C6AC0A3BEF8689B88D51  native  send 0.3 QOR to the agent
+5FE5DE28D76194EBE6B904E0B979B5F3CD934B5DF5BD1D6B33AE96B1F267CF82  native  agent registers ML-DSA-87
+4E2D34FCBB8CEFFD94757AF71DD3CDE4A40D4AAD0F7D5D8A0E78E0F68CA93FCD  native  agent registers ML-KEM-1024
+60DADA8C1EC55F38442C79F7A2D240017652B38780DDD30E9EC587B43B3DB10A  native  open EVM window
+0xcb5f13fb8935e9324fc2922a02ca0fbc3229e1310a141d05e714773c9cc88497  evm  approve 0.05
+0x38d5071101300afe2914b82b42df01289675eb71f5f2633726e3ce1c28778c8e  evm  open position 2
+0xbacd85244ff115139ef555e01ab93fa42e09ffc2cf8c1bc497453c53eca75d26  evm  spend, out of gas (reverted)
+19CBCB47E343AC4B43A783B141721918427F6C171068BC671CB9850A67B27269  native  close EVM window
+1DC95BD2DFB0AFD999EF1C654B275D92AD6FE51548B495BBA2C38FA8B3F97475  native  open EVM window
+0x024f388b46286503f5e17141d835d37f811a81404099b5cf09c204a4b2ee8d4a  evm  approve 0.01
+0x662510cbd48da17092ca1ff4f2768670465fd12d0d9141e636710ab2db272c77  evm  fund 0.01
+0xdfbf4dbf7226377448ba5b345527bf2ccffc40b30f33a319ca1e84a0f41d9a67  evm  spend 0.002
+0xf4f936b9062a1887b0a4da6548bda32a7a875107025e0bdd7f34674cf757d8eb  evm  spend 0.002
+0x83c58c3247fbac79868da0940fc6fcbb700639568824374917af613aeb104ce2  evm  closeByOwner 2
+0x45453530d167279c80a0675f758a67432713f47739689b5d13cce3a43b78d219  evm  approve 0.01
+0xa7222a2125a9fa65ebde4d5dafc83fc10356693574c7f597f9edec3569f56e0b  evm  open position 3
+0x7fd324942a665b3bad358c3a19335d894e6fd4cb4f57f3bd2d1a06131fc2c27f  evm  triggerSuccession 3
+0xf21eca8fce3ff7a5a613aa98ebc49383fb5b70a86d4945391190aba6cd3a60e5  evm  distribute 3
+0x5bc9bdab4c44d7c7d04f0dd28218b3376cb38c7bc63e81b1d6f8a59d8e0b33f9  evm  closeByOwner 3
+37120F91ACE00F22F42F85846ADF89CFAC845AB81936164256CEF6D6EE8DD0A2  native  close EVM window
+```
+
+</details>
