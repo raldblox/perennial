@@ -141,6 +141,7 @@ export function formatUtc(at: bigint): string {
 
 /** The payout intervals the app offers. "Monthly" is a twelfth of a year, so twelve payouts make a year exactly. */
 export const INTERVALS = [
+  { id: "daily", seconds: 86_400n },
   { id: "weekly", seconds: 604_800n },
   { id: "monthly", seconds: 2_628_000n },
   { id: "quarterly", seconds: 7_884_000n },

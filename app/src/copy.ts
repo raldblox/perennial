@@ -105,6 +105,7 @@ export const agentCalc = {
 } as const;
 
 export const intervals = {
+  daily: { label: "day", adjective: "Daily", hint: "every 24 hours" },
   weekly: { label: "week", adjective: "Weekly", hint: "every 7 days" },
   monthly: { label: "month", adjective: "Monthly", hint: "a twelfth of a year, about 30.4 days" },
   quarterly: { label: "quarter", adjective: "Quarterly", hint: "a quarter of a year" },
