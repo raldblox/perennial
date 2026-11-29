@@ -1,13 +1,15 @@
 ---
 title: Perennial
-description: Give an AI agent a budget it spends with its own ML-DSA-87 key, inside a limit the contract enforces.
+description: "Fund it once. It keeps paying. An inference budget your agent spends and nobody can steal, renewing from yield, safe after Q-Day."
 tableOfContents: false
 ---
 
 import { Code, LinkCard, CardGrid, Tabs, TabItem } from "@astrojs/starlight/components";
 import example from "../../../examples/sign-and-relay-a-spend.ts?raw";
 
-Perennial is a vault on QoreChain that holds money for an AI agent. You fund a position, set how much the agent may spend per day, and the agent pays for its inference with its own post-quantum key. It is for developers who run agents that buy model calls, data or tools.
+**Fund it once. It keeps paying.** Perennial is a vault on QoreChain that holds an inference budget for an AI agent: you fund a position once, set how much the agent may spend per period, and the agent pays for its model calls with its own post-quantum key. It is for developers who run agents that buy model calls, data or tools.
+
+In a yield vault the agent spends only what the deposit earns, so the budget renews every period, indefinitely while the yield covers the spend. On the testnet the yield is simulated; QoreChain pays none today, so budget mode spends the deposit itself, at a capped rate. Every instruction needs an ML-DSA-87 signature checked in the contract, and there is no admin and no upgrade path. If the agent stops, the budget passes to its heirs.
 
 <Tabs syncKey="pkg">
   <TabItem label="pnpm">

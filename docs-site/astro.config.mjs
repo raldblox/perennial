@@ -12,7 +12,7 @@ export default defineConfig({
     starlight({
       title: "Perennial docs",
       description:
-        "Give an AI agent an inference budget it spends with its own ML-DSA-87 key, inside a limit it cannot exceed. Developer documentation for Perennial on QoreChain.",
+        "Fund it once. It keeps paying. Developer documentation for Perennial: an inference budget your AI agent spends with its own ML-DSA-87 key, inside a limit the contract enforces, on QoreChain.",
       logo: { src: "./src/assets/mark.svg", alt: "Perennial" },
       favicon: "/favicon.svg",
       social: [{ icon: "github", label: "GitHub", href: "https://github.com/raldblox/perennial" }],
