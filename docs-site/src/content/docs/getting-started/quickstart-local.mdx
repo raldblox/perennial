@@ -1,0 +1,69 @@
+---
+title: Quickstart, local
+description: Open a budget for an agent, let it spend, and watch the contract refuse an overspend. On a local chain, with no account and no funds.
+---
+
+import { Code, Steps } from "@astrojs/starlight/components";
+import quickstart from "../../../../examples/quickstart-local.ts?raw";
+
+You run the real vault contract on `anvil`, a local chain. About five minutes. You need [Node, pnpm and Foundry](/getting-started/prerequisites/).
+
+Anvil has no post-quantum precompiles, so the setup installs stand-ins at their addresses. They follow the same interface and trust rules, but a "signature" is a hash of a secret and the message, not ML-DSA-87. Everything else is the contract deployed on the testnet.
+
+<Steps>
+
+1. Get the code and build the contracts.
+
+   ```sh
+   git clone --recurse-submodules https://github.com/raldblox/perennial
+   cd perennial/contracts && forge build && cd ../docs-site
+   pnpm install
+   ```
+
+2. Start a local chain in a second terminal, and leave it running.
+
+   ```sh
+   anvil
+   ```
+
+3. Deploy the vault, a test dollar and a yield source, and register the stand-in keys.
+
+   ```sh
+   pnpm local-chain
+   ```
+
+   Expected output:
+
+   ```text
+   vault 0xdc64a140aa3e981100a9beca4e685f962f0cf6c9 on http://127.0.0.1:8545; owner 0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266, agent 0x70997970C51812dc3A010C7d01b50e0d17dc79C8
+   wrote .local/deployment.json
+   ```
+
+4. Run the quickstart.
+
+   ```sh
+   pnpm quickstart
+   ```
+
+   Expected output (hashes differ):
+
+   ```text
+   approve: 0x7cc8…f3c0
+   open position 1: 0xe89f…87ef
+   spend 2.000000: 0x6641…6d66
+   spend 4.000000 refused: true
+   principal 98.000000, spent this window 2.000000, spendable now 3.000000, service received 2.000000
+   ```
+
+</Steps>
+
+## What happened
+
+You opened a position of 100 test dollars for the agent, with a budget of 5 per day. The agent signed a payment of 2 to a service, and a third account submitted it. The vault checked the agent's key and signature, took 2 from the principal and paid the service. A payment of 4 then failed: only 3 was left in the window. The limit is in the contract, so a compromised agent cannot exceed it either.
+
+<Code code={quickstart} lang="ts" title="examples/quickstart-local.ts" />
+
+## Next
+
+- Run each [guide](/guides/open-a-budget/) against the same chain: they default to `PERENNIAL_NETWORK=local`.
+- Do it for real on the [testnet](/getting-started/quickstart-testnet/).

@@ -1,0 +1,50 @@
+---
+title: Install
+description: Add @pq-apps/perennial to your project.
+---
+
+import { Tabs, TabItem } from "@astrojs/starlight/components";
+
+The package holds the vault's ABI, the signed-action encoding, a position reader and the testnet addresses. It uses [viem](https://viem.sh) for chain access.
+
+<Tabs syncKey="pkg">
+  <TabItem label="pnpm">
+    ```sh
+    pnpm add @pq-apps/perennial viem
+    pnpm add @qorechain/sdk   # ML-DSA-87 signing, for the testnet
+    ```
+  </TabItem>
+  <TabItem label="npm">
+    ```sh
+    npm install @pq-apps/perennial viem
+    npm install @qorechain/sdk
+    ```
+  </TabItem>
+  <TabItem label="yarn">
+    ```sh
+    yarn add @pq-apps/perennial viem
+    yarn add @qorechain/sdk
+    ```
+  </TabItem>
+</Tabs>
+
+Check it:
+
+```ts
+import { testnet } from "@pq-apps/perennial";
+console.log(testnet.vaults.noYield); // 0x76DAC5461fF361f911e5F39810c9455a6180C180
+```
+
+The package is ESM only and ships its own types. It never holds a key: functions that need a signature return the bytes to sign, and you sign them with whatever holds the key.
+
+## Run the examples in this site
+
+Every code sample here is a file under [`docs-site/examples/`](https://github.com/raldblox/perennial/tree/main/docs-site/examples), type-checked in CI.
+
+```sh
+git clone https://github.com/raldblox/perennial
+cd perennial/docs-site
+pnpm install
+```
+
+They share one setup file, `examples/lib/network.ts`. It picks the chain from `PERENNIAL_NETWORK` (`local` by default, or `testnet`) and gives each example the vault, the owner, the agent and a relayer.

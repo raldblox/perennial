@@ -1,0 +1,83 @@
+---
+title: Quickstart, testnet
+description: Read a live agent budget on the QoreChain testnet, then open your own and let your agent spend from it.
+---
+
+import { Code, Steps } from "@astrojs/starlight/components";
+import read from "../../../../examples/quickstart-testnet.ts?raw";
+
+## Read a live budget, no account needed
+
+Position 1 of the demo vault is a real agent budget on the testnet. Read it:
+
+<Code code={read} lang="ts" title="examples/quickstart-testnet.ts" />
+
+```sh
+cd docs-site
+pnpm tsx examples/quickstart-testnet.ts
+```
+
+Expected output, as of 29 November 2026:
+
+```text
+agent 0x825c2e0282c4681fad2f99F514d3D3003cd27432 on vault 0x496AAa4D585B97c8a26095D97Af4bBfAd473798c
+budget 1.000000 per 604800 s, spendable now 0.990000
+signed actions so far 5, principal 21.392096, closed false
+```
+
+Your numbers will differ. This vault's source pays an accelerated, simulated rate. Each harvest (anyone may call it) moves the yield into the position, and whatever exceeds the buffer cap compounds into the principal.
+
+The public RPC is slow at times. If a read times out, run it again.
+
+## Open your own and spend from it
+
+You need the [testnet prerequisites](/getting-started/prerequisites/#for-the-testnet): two accounts with ML-DSA-87 keys, QOR and fUSD for yours, and an EVM window scoped to the vault and fUSD.
+
+<Steps>
+
+1. Open a budget of 0.05 fUSD for the agent, at most 0.01 per day, in the no-yield vault.
+
+   ```sh
+   PERENNIAL_NETWORK=testnet pnpm tsx --env-file=.env.owner --env-file=.env.agent examples/open-a-budget.ts 0.05 0.01
+   ```
+
+   ```text
+   approved 0.050000: 0x…
+   opened position 4: 0.050000 held, at most 0.010000 per day for 0x…: 0x…
+   ```
+
+2. Pay a little income into the position, so spends come from the buffer. That keeps each spend's gas low.
+
+   ```sh
+   PERENNIAL_NETWORK=testnet pnpm tsx --env-file=.env.owner --env-file=.env.agent examples/fund-a-position.ts 4 0.01
+   ```
+
+3. The agent signs a spend; your account relays it.
+
+   ```sh
+   PERENNIAL_NETWORK=testnet pnpm tsx --env-file=.env.owner --env-file=.env.agent examples/sign-and-relay-a-spend.ts 4
+   ```
+
+   ```text
+   position 4 paid 0.010000 to 0x…: 0x…
+   ```
+
+4. Read the position and its ledger.
+
+   ```sh
+   PERENNIAL_NETWORK=testnet pnpm tsx examples/read-budget-and-ledger.ts 4
+   ```
+
+</Steps>
+
+Use the position id your step 1 printed.
+
+## Check a transaction
+
+The QoreChain explorer does not look up EVM transaction hashes yet. Ask the RPC:
+
+```sh
+cast receipt 0x<hash> --rpc-url https://evm-testnet.qore.host
+```
+
+`status 1` means it succeeded. The position's page in the app shows the same ledger: `https://perennial-flax.vercel.app/#/position/noyield/<id>`.

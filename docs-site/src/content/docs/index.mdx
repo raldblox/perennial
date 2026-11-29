@@ -1,0 +1,38 @@
+---
+title: Perennial
+description: Give an AI agent a budget it spends with its own ML-DSA-87 key, inside a limit the contract enforces.
+tableOfContents: false
+---
+
+import { Code, LinkCard, CardGrid, Tabs, TabItem } from "@astrojs/starlight/components";
+import example from "../../../examples/sign-and-relay-a-spend.ts?raw";
+
+Perennial is a vault on QoreChain that holds money for an AI agent. You fund a position, set how much the agent may spend per day, and the agent pays for its inference with its own post-quantum key. It is for developers who run agents that buy model calls, data or tools.
+
+<Tabs syncKey="pkg">
+  <TabItem label="pnpm">
+    ```sh
+    pnpm add @pq-apps/perennial viem
+    ```
+  </TabItem>
+  <TabItem label="npm">
+    ```sh
+    npm install @pq-apps/perennial viem
+    ```
+  </TabItem>
+  <TabItem label="yarn">
+    ```sh
+    yarn add @pq-apps/perennial viem
+    ```
+  </TabItem>
+</Tabs>
+
+The agent pays 0.01 from its budget. It signs; anyone submits; the vault checks the key, the signature and the limit.
+
+<Code code={example} lang="ts" title="examples/sign-and-relay-a-spend.ts" />
+
+<CardGrid>
+  <LinkCard title="Quickstart" description="Run the whole loop on a local chain in under five minutes. No account, no funds." href="/getting-started/quickstart-local/" />
+  <LinkCard title="Concepts" description="Positions, budget mode, the yield source and what each key can do." href="/concepts/how-it-works/" />
+  <LinkCard title="API" description="Every export of @pq-apps/perennial, generated from its types." href="/reference/api/readme/" />
+</CardGrid>

@@ -1,0 +1,55 @@
+---
+title: Prerequisites
+description: What you need before you run Perennial locally or on the QoreChain testnet.
+---
+
+import { Steps } from "@astrojs/starlight/components";
+
+The local quickstart needs only the first two items. The testnet needs all of them.
+
+## For both
+
+**Node.js 22 or later, and pnpm 10.** The examples are TypeScript, run with `tsx`.
+
+```sh
+node --version   # v22 or later
+corepack enable  # provides pnpm
+pnpm --version   # 10.x
+```
+
+**Foundry.** It gives you `anvil`, a local chain, and `forge`, which builds the contract the local chain runs.
+
+```sh
+curl -L https://foundry.paradigm.xyz | bash
+foundryup
+anvil --version
+```
+
+## For the testnet
+
+QoreChain's testnet is `qorechain-diana`. Its EVM chain id is 9800 and its EVM RPC is `https://evm-testnet.qore.host`. Each account has one address in two forms: `0x…` for the EVM and `qor1…` for native messages.
+
+<Steps>
+
+1. **Two testnet accounts, one for you and one for the agent.** Make a fresh phrase for each; never reuse a phrase that holds real funds. Keep each in its own git-ignored env file:
+
+   ```sh
+   # .env.owner
+   OWNER_MNEMONIC="twelve or twenty-four words"
+   # .env.agent
+   AGENT_MNEMONIC="twelve or twenty-four words"
+   ```
+
+   Load them with `tsx --env-file=.env.owner --env-file=.env.agent …`. Do not print them or paste them into code.
+
+2. **QOR for fees, from the faucet.** Open [dashboard.qorechain.io/faucet](https://dashboard.qorechain.io/faucet) and request QOR for your account. The agent needs a little QOR only to register its key; it pays no fee to spend.
+
+3. **fUSD, the asset the vaults hold.** The faucet pays fUSD as a native coin. The vaults need it as the ERC-20 at `0x97143B771D34ddb9130b807b135Ae675A5a963CA`; convert it in the [Perennial app](https://perennial-flax.vercel.app)'s account panel.
+
+4. **An ML-DSA-87 key for each account.** ML-DSA-87 is a post-quantum signature scheme (FIPS 204). The chain keeps each account's public key, and the vault checks every signed action against it. Register it once per account, with a proof that you hold the secret. The [app](https://perennial-flax.vercel.app) does this for the owner; for the agent, use `@qorechain/sdk`'s `buildRegisterPqcKeyMsg` with `signProofOfPossession`. The vault refuses to open a position for an agent without a proven key.
+
+5. **An EVM window for the account that sends transactions.** QoreChain admits EVM transactions from an account only while it has an open window: a native message, signed with both keys, that allows a number of transactions and a total value for fees, and can be limited to chosen contracts. Open one scoped to the vault and fUSD, with a few transactions. On the testnet your account relays the agent's spends, so only you need a window. See [QoreChain's EVM window reference](https://docs.qorechain.io/developer-guide/evm-window-reference).
+
+</Steps>
+
+The agent needs no window and no fUSD. It signs; someone else submits.
