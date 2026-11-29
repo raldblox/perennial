@@ -3,7 +3,7 @@ import { lazy, Suspense, useState, type FormEvent } from "react";
 import { getAddress, isAddress, type Address } from "viem";
 import { positionsInvolving, type Role } from "../chain/events";
 import { readPosition } from "../chain/vault";
-import { Amount, Notice, Spinner, Status } from "../components/ui";
+import { Amount, HistoryProgress, Notice, Spinner, Status } from "../components/ui";
 import { config, vaultById, type VaultConfig, type VaultId } from "../config";
 import { common, phases, positions as copy, vaultNames } from "../copy";
 import { timeline } from "../lib/schedule";
@@ -61,8 +61,7 @@ function PositionTable({ vault, roles }: { vault: VaultConfig; roles: Map<bigint
 
 function ForAddress({ vault, address }: { vault: VaultConfig; address: Address }) {
   const events = useVaultEvents(vault);
-  if (events.isPending) return <Spinner label={copy.scanning} />;
-  if (events.isError) {
+  if (events.isError || (!events.isPending && !events.data)) {
     return (
       <Notice tone="danger" title={copy.scanning}>
         <button type="button" className="link-button" onClick={() => void events.refetch()}>
@@ -71,9 +70,14 @@ function ForAddress({ vault, address }: { vault: VaultConfig; address: Address }
       </Notice>
     );
   }
+  if (!events.data) return <Spinner label={copy.scanning} />;
   const roles = positionsInvolving(events.data, address);
-  if (roles.size === 0) return <p className="muted">{copy.empty}</p>;
-  return <PositionTable vault={vault} roles={roles} />;
+  return (
+    <div className="stack">
+      {roles.size === 0 ? (events.loadingOlder ? null : <p className="muted">{copy.empty}</p>) : <PositionTable vault={vault} roles={roles} />}
+      <HistoryProgress events={events} />
+    </div>
+  );
 }
 
 export function Positions({ vaultId, address }: { vaultId: VaultId; address?: string }) {

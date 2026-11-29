@@ -16,3 +16,15 @@ export const publicClient: PublicClient = createPublicClient({
   chain,
   transport: http(config.evmRpcUrl, { batch: { batchSize: 40, wait: 16 } }),
 });
+
+/**
+ * Log reads go unbatched and without the transport's own retries: one slow
+ * `eth_getLogs` must not hold up the others in its batch, and the log scanner
+ * retries and splits ranges itself (logScan.ts). The timeout aborts the
+ * request, which frees the browser's connection for the next one; it matches
+ * the scanner's deadline per attempt.
+ */
+export const logsClient: PublicClient = createPublicClient({
+  chain,
+  transport: http(config.evmRpcUrl, { retryCount: 0, timeout: 6_000 }),
+});

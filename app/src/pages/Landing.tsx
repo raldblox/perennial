@@ -1,6 +1,6 @@
 import { totals } from "../chain/events";
 import { AgentCalculator } from "../components/AgentCalculator";
-import { Amount, Figure, Notice } from "../components/ui";
+import { Amount, Figure, HistoryProgress, Notice } from "../components/ui";
 import { addressUrl, config, type VaultConfig } from "../config";
 import { agentCalc, faq, hero, how, live, loop, roles, simulated, vaultNames, why } from "../copy";
 import { href } from "../router";
@@ -92,7 +92,7 @@ function VaultFigures({ vault }: { vault: VaultConfig }) {
           </button>
         </Notice>
       ) : (
-        <div className="figures" aria-busy={info.isPending || events.isPending}>
+        <div className="figures" aria-busy={info.isPending || events.isPending || events.loadingOlder}>
           <Figure label={live.opened}>{info.data ? <span className="num">{info.data.positionCount.toString()}</span> : <span className="skeleton">00</span>}</Figure>
           <Figure label={live.principal}>
             {held.data !== undefined ? <Amount value={held.data} decimals={decimals} unit={symbol} /> : <span className="skeleton">0000</span>}
@@ -101,6 +101,7 @@ function VaultFigures({ vault }: { vault: VaultConfig }) {
           <Figure label={live.spent}>{sums ? <Amount value={sums.spent} decimals={decimals} unit={symbol} fraction={4} /> : <span className="skeleton">0000</span>}</Figure>
         </div>
       )}
+      {failed ? null : <HistoryProgress events={events} />}
       <p className="small faint">
         {name.note} {live.contract}:{" "}
         <a className="mono" href={addressUrl(vault.address)} target="_blank" rel="noreferrer">

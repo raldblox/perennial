@@ -43,6 +43,20 @@ export function Figure({ label, children, note }: { label: string; children: Rea
   );
 }
 
+/** Under a list read from the vault's history: more entries still loading, or some that failed. */
+export function HistoryProgress({ events }: { events: { loadingOlder: boolean; incomplete: boolean; refetch: () => unknown } }) {
+  if (events.loadingOlder) return <Spinner label={common.historyOlder} />;
+  if (!events.incomplete) return null;
+  return (
+    <p className="small muted" role="status">
+      {common.historyIncomplete}{" "}
+      <button type="button" className="link-button" onClick={() => void events.refetch()}>
+        {common.retry}
+      </button>
+    </p>
+  );
+}
+
 export function Spinner({ label }: { label?: string }) {
   return (
     <span role="status" className="row small muted">

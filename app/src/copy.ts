@@ -260,6 +260,8 @@ export const common = {
   copied: "Copied",
   explorer: "Explorer",
   explorerNote: "The QoreChain explorer opens on mainnet. Use its Testnet switch to see this.",
+  historyOlder: "Loading more entries",
+  historyIncomplete: "Some older entries did not load: the testnet RPC timed out. They are read again on the next refresh.",
   evmHashNote: "The QoreChain explorer does not look up EVM transaction hashes yet. Any EVM RPC can, with eth_getTransactionReceipt.",
   none: "None",
   yes: "Yes",

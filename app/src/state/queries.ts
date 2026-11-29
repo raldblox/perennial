@@ -3,11 +3,12 @@
  * context so tests can replace the chain.
  */
 import { useQuery } from "@tanstack/react-query";
-import { createContext, useContext } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useSyncExternalStore } from "react";
 import { type Address, type PublicClient } from "viem";
 import { config, type VaultConfig } from "../config";
 import { erc20Abi } from "../chain/abi";
-import { scanVaultEvents } from "../chain/events";
+import { logsClient, publicClient } from "../chain/client";
+import { DEFAULT_SCAN, focusScan, scanProgressively, scanSnapshot, subscribeScan, type ScanOptions } from "../chain/logScan";
 import { chainNow, readBalances, readKeyStatus, readPosition, readVaultInfo } from "../chain/vault";
 import { useSession } from "./session";
 
@@ -52,9 +53,35 @@ export function useBlockClock() {
   });
 }
 
-export function useVaultEvents(vault: VaultConfig) {
+/**
+ * A vault's history, read progressively: rows appear as ranges arrive, newest
+ * first, or around `focusBlock` first when a page knows where its rows are,
+ * and stay cached for the session. `data` is undefined until the first range
+ * is in; `loadingOlder` says more ranges are still being read;
+ * `incomplete` that a range failed every retry and will be read again on the
+ * next refresh.
+ */
+export function useVaultEvents(vault: VaultConfig, focusBlock?: bigint) {
   const client = useClient();
-  return useQuery({ queryKey: ["vault-events", vault.id], queryFn: () => scanVaultEvents(client, vault), staleTime: 15_000, refetchInterval: 30_000 });
+  // The real chain's log reads use their own unbatched client and a session cache.
+  const real = client === publicClient;
+  const logs = real ? logsClient : client;
+  const options = useMemo<ScanOptions>(() => (real ? { ...DEFAULT_SCAN, storageKey: `perennial:events:${vault.address}` } : DEFAULT_SCAN), [real, vault.address]);
+  const subscribe = useCallback((listener: () => void) => subscribeScan(logs, vault, options, listener), [logs, vault, options]);
+  const snapshot = useSyncExternalStore(subscribe, () => scanSnapshot(logs, vault, options));
+  useEffect(() => {
+    focusScan(logs, vault, options, focusBlock);
+    return () => focusScan(logs, vault, options, undefined);
+  }, [logs, vault, options, focusBlock]);
+  const query = useQuery({ queryKey: ["vault-events", vault.id], queryFn: () => scanProgressively(logs, vault, options), staleTime: 15_000, refetchInterval: 30_000 });
+  return {
+    data: snapshot.loaded ? snapshot.events : undefined,
+    isPending: !snapshot.loaded && !query.isError,
+    isError: !snapshot.loaded && query.isError,
+    loadingOlder: snapshot.loadingOlder,
+    incomplete: snapshot.incomplete && !snapshot.loadingOlder,
+    refetch: query.refetch,
+  };
 }
 
 export function usePosition(vault: VaultConfig, id: bigint) {

@@ -10,7 +10,7 @@ import { HeirsEditor } from "../components/HeirsEditor";
 import { useWritesAllowed } from "../components/Layout";
 import { SignDialog } from "../components/SignDialog";
 import { TxStatus, useTx } from "../components/tx";
-import { AddressText, Amount, Figure, formatAmount, Notice, shortAddress, Spinner, Status, TxHash } from "../components/ui";
+import { AddressText, Amount, Figure, formatAmount, HistoryProgress, Notice, shortAddress, Spinner, Status, TxHash } from "../components/ui";
 import { config, vaultById, type VaultConfig, type VaultId } from "../config";
 import { actions as actionCopy, common, intervals as intervalCopy, panel as copy, phases, vaultNames } from "../copy";
 import { parseDecimal } from "../lib/decimal";
@@ -73,13 +73,28 @@ export function recentIncomePerDay(
   return amount / 30n;
 }
 
+/**
+ * About where the position was last active, as a block: its latest check-in,
+ * payout or budget window, converted with the measured block time, plus a
+ * margin. The ledger is read from there first.
+ */
+function lastActiveBlock(
+  s: { lastCheckIn: bigint; lastPayout: bigint; windowStart: bigint } | undefined,
+  clock: { number: bigint; timestamp: bigint; secondsPer1000Blocks: bigint } | undefined,
+): bigint | undefined {
+  if (!s || !clock || clock.secondsPer1000Blocks <= 0n) return undefined;
+  const latest = [s.lastCheckIn, s.lastPayout, s.windowStart].reduce((a, b) => (a > b ? a : b));
+  if (latest >= clock.timestamp) return clock.number;
+  return clock.number - ((clock.timestamp - latest) * 1000n) / clock.secondsPer1000Blocks + 2_000n;
+}
+
 export function PositionPage({ vaultId, id }: { vaultId: VaultId; id: bigint }) {
   const vault = vaultById(vaultId);
   const position = usePosition(vault, id);
   const info = useVaultInfo(vault);
   const now = useChainNow();
-  const events = useVaultEvents(vault);
   const clock = useBlockClock();
+  const events = useVaultEvents(vault, lastActiveBlock(position.data?.state, clock.data));
   const { account } = useSession();
   /** Which yield the health view assumes: the vault's own source, or a reference rate. */
   const [assume, setAssume] = useState<string>("source");
@@ -244,10 +259,14 @@ export function PositionPage({ vaultId, id }: { vaultId: VaultId; id: bigint }) 
             <div className="stack">
               <h2 className="label">{copy.ledger}</h2>
               <p className="small muted">{copy.ledgerIntro}</p>
-              {events.isPending ? (
-                <Spinner />
+              {!events.data ? (
+                events.isError ? (
+                  <HistoryProgress events={{ ...events, loadingOlder: false, incomplete: true }} />
+                ) : (
+                  <Spinner />
+                )
               ) : history.length === 0 ? (
-                <p className="muted small">{copy.ledgerEmpty}</p>
+                events.loadingOlder ? null : <p className="muted small">{copy.ledgerEmpty}</p>
               ) : (
                 <div className="table-wrap">
                   <table>
@@ -282,6 +301,7 @@ export function PositionPage({ vaultId, id }: { vaultId: VaultId; id: bigint }) 
                   </table>
                 </div>
               )}
+              <HistoryProgress events={events} />
             </div>
 
             <div className="stack">
