@@ -120,3 +120,28 @@ The script that ran it is [`contracts/scripts/agent-lifecycle.ts`](https://githu
 ```
 
 </details>
+
+## A second run, with a refused spend
+
+On 29 November 2026 the same script ran again, on the final code, with the same owner and agent (keys already registered). This time the agent also signed a spend larger than its window had left. The signature was valid; the vault refused the amount on chain, and nothing moved.
+
+| Step | Transaction | Result |
+|---|---|---|
+| Send the agent 0.3 QOR (native) | `B71AA741AC7EA07DE3503BD7D31828A376C64ABC00F41BEA5284E73D6F10A282` | success |
+| EVM window, 14 transactions, scoped to the vault and fUSD (native) | `C86A02FFE672FAF9268FF195B00844B6DE1D0A0B1DC969A8193975940E60B804` | success |
+| Approve exactly 0.05 fUSD | `0x5268ae0dd6855eecac08aee2ddb0d88b3faa7aa285e716ce03d9abe00446c821` | success |
+| Open position 5: 0.05 fUSD, budget mode, 0.01 fUSD a day | `0xf14dea0809095b1a1b1aa609681f49f11b8665bcb031c70478fb0092febdd542` | success |
+| Approve exactly 0.01 fUSD | `0x17b4795b9fd5df58c1df4fef055b6956d1697f26cb554fd7a8fd9b88b41e2f82` | success |
+| `fund` position 5 with 0.01 fUSD | `0x7ffa353e139d601d46cfbb53964157261a88b7d05b76d57b4f6f9c9e07706723` | success |
+| Paid call 1: `spend` 0.002 fUSD, relayed by the service | `0xb783bc7be8f0b88eb3e07622a74a1dcc21ef9d8312abe5174802d1f6dfc777c9` | success |
+| Paid call 2: `spend` 0.002 fUSD, relayed by the service | `0x1c36f1d76879298589b4772fcfcb2c0cac19a964c32ef2f3bfd333310119f9e3` | success |
+| A signed `spend` of 0.007 fUSD with 0.006 left in the window | `0x61b13254d6844734e6e2ef9a6a1b6add3fd1ec044452ed3b80fd787627642f71` | **refused**: reverted, `BudgetExceeded` |
+| `closeByOwner` position 5 | `0xf6d02b2d6cd33898ecf0d82301966999af7b1e7bc2e2d1d0dc579dec7330f5be` | success |
+| Approve exactly 0.01 fUSD | `0x0119f39beb1a3c3d44ecb76358c662a4476f6262b13669286e1cf96ff18475f0` | success |
+| Open position 6: check-in 60 s, 0.001 fUSD a minute | `0xb74ad54840d8aaaa98d7acffab6060eec81c40f7faf75a5b9bbf86afa81c5618` | success |
+| 75 s of silence; anyone triggers succession | `0xfacf3f3d8123be33125e45b8a4a73e17b7d3b516499e58d02cdf4f859eaa0946` | success |
+| `distribute` to the heir | `0xb3a5e0271700b7cfa7b3c59aafa0acb1768f84a7ab6d9a4fad3dff6b6085428d` | success |
+| `closeByOwner` position 6 | `0xcf88198d8822da52afbfcec452ebe80945340537bda853ff8d5a89981824f646` | success |
+| Close the window (native) | `A3F2F1FE9495E4C2D177EC6E98D5622971F479F837AC11DB0CF6AC0D7527A935` | success |
+
+Owner: 10.174320 → 9.305706 QOR, 219.088933 → 219.082933 fUSD. Agent: 0.1 → 0.4 QOR, 0.006 → 0.012 fUSD (position 5's buffer, paid to it at close).
