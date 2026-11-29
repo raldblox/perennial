@@ -1,0 +1,59 @@
+name: docs
+
+# The documentation site: type-checks every example, runs the quickstart and
+# every guide against a local chain, checks the contract reference matches the
+# contract, and builds the site, which fails on a broken internal link.
+
+on:
+  push:
+    branches: [main]
+    paths: ["docs-site/**", "contracts/src/**", ".github/workflows/docs.yml"]
+  pull_request:
+    paths: ["docs-site/**", "contracts/src/**", ".github/workflows/docs.yml"]
+
+jobs:
+  docs:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: docs-site
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: true
+      - uses: foundry-rs/foundry-toolchain@v1
+        with:
+          version: v1.3.5
+      - uses: pnpm/action-setup@v4
+        with:
+          package_json_file: docs-site/package.json
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: docs-site/pnpm-lock.yaml
+      - name: Install
+        run: pnpm install --frozen-lockfile
+      - name: Type-check the examples
+        run: pnpm typecheck
+      - name: Build the contracts
+        working-directory: contracts
+        run: forge build
+      - name: Contract reference matches the contract
+        run: |
+          pnpm contract-ref
+          git diff --exit-code -- src/content/docs/reference/contract.mdx
+      - name: Quickstart and guides on a local chain
+        run: |
+          anvil --silent &
+          sleep 2
+          pnpm local-chain
+          pnpm quickstart
+          pnpm tsx examples/open-a-budget.ts 1 0.10
+          pnpm tsx examples/fund-a-position.ts 2 0.05
+          pnpm tsx examples/sign-and-relay-a-spend.ts 2
+          pnpm tsx examples/read-budget-and-ledger.ts 2
+          pnpm tsx examples/top-up-and-close.ts 2 0.5
+          pnpm tsx examples/link-an-agent-key.ts qor1sfwzuq5zc35pltf0n863f57nqq7dyapj6gqlyg
+      - name: Build, with the link check
+        run: pnpm build
