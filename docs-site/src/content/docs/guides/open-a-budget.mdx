@@ -1,0 +1,47 @@
+---
+title: Open a budget for an agent
+description: Fund a budget-mode position whose beneficiary is your agent, with a daily spending limit the contract enforces.
+---
+
+import { Code } from "@astrojs/starlight/components";
+import source from "../../../../examples/open-a-budget.ts?raw";
+
+A position holds your deposit in the vault's yield source. In budget mode, its beneficiary, your agent, may spend at most `payoutAmount` per `payoutInterval`. That limit covers spends and claims together, from income first and then from principal.
+
+## Before you start
+
+- The agent's account has a registered, proven ML-DSA-87 key. The vault checks this at opening and refuses otherwise (`PQCKeyNotProven`).
+- If you keep the right to close (`ownerCanClose`), your own key must be registered too.
+- On the testnet: your EVM window covers the vault and fUSD.
+
+## Choose the terms
+
+| Field | In this example | What it does |
+|---|---|---|
+| `amount` | 1 | The principal, deposited in the yield source. |
+| `beneficiary` | the agent | The only key that can spend, claim, check in or change heirs. |
+| `payoutAmount` | 0.10 | The budget per window. |
+| `payoutInterval` | 1 day | The window's length. |
+| `checkInPeriod` | 30 days | Every spend counts as a check-in. If the agent is silent this long, plus the grace period, anyone may start succession. |
+| `gracePeriod` | 7 days | Extra time before succession. |
+| `ownerCanClose` | true | Keep it. Closing is the only way to stop a compromised agent key. |
+| `heirs` | you, 100% | Who receives the payouts after succession. |
+| `bufferCap` | no cap | Income held for spending; anything above the cap compounds into principal. |
+| `budgetMode` | true | Spends may draw on principal, within the budget. |
+
+The terms are fixed once the position is open. To change the budget, close the position and open a new one. No key, yours included, can quietly raise what an agent may spend.
+
+## The code
+
+<Code code={source} lang="ts" title="examples/open-a-budget.ts" />
+
+```sh
+pnpm tsx examples/open-a-budget.ts 1 0.10
+```
+
+```text
+approved 1.000000: 0x…
+opened position 2: 1.000000 held, at most 0.100000 per day for 0x7099…79C8: 0x…
+```
+
+The approval is for exactly the principal. `simulateContract` returns the new position's id before you send the transaction.

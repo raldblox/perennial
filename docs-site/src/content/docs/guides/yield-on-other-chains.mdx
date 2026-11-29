@@ -1,0 +1,50 @@
+---
+title: Choose a yield source on another EVM chain
+description: Deploy the vault against an ERC-4626 vault or Aave v3, so the principal earns a real return.
+---
+
+import { Code } from "@astrojs/starlight/components";
+import source from "../../../../examples/check-a-yield-source.ts?raw";
+
+A vault takes two constructor arguments: the asset, and the yield source that holds it. The source is fixed at deployment. On the QoreChain testnet every source is simulated, because nothing there pays a return a contract can collect today. On a chain where lending markets exist, you deploy the same vault against a real source.
+
+The contract needs two things from the chain:
+
+1. **ML-DSA-87 verification and a key registry**, at the addresses the vault calls (`0x…0a01` verify, `0x…0a02` key status). The vault checks they exist in its constructor (`PQCUnavailable`). Today that is QoreChain.
+2. **A source that implements `IYieldSource`**: `asset()`, `deposit`, `redeem`, `convertToAssets`, `previewWithdraw`.
+
+## The adapters
+
+| Adapter | Wraps | Notes |
+|---|---|---|
+| `ERC4626Source` | any ERC-4626 vault | Guards against zero-share deposits and the vault's own limits; keeps per-depositor shares. |
+| `AaveV3Source` | an Aave v3 pool and its aToken | Interest accrues in the aToken balance. |
+
+Both are in [`contracts/src/adapters/`](https://github.com/raldblox/perennial/tree/main/contracts/src/adapters). A source inherits its market's risks: a loss shows as no harvest until it recovers, and the vault never tops up principal.
+
+## Deploy
+
+```sh
+cd contracts
+forge create src/adapters/ERC4626Source.sol:ERC4626Source --constructor-args <erc4626 vault> <asset> --rpc-url <rpc> --account <deployer>
+# or, for Aave v3: AaveV3Source with <asset> <pool> <aToken>
+forge create src/PerennialVault.sol:PerennialVault --constructor-args <asset> <source> --rpc-url <rpc> --account <deployer>
+```
+
+The vault refuses a source whose `asset()` differs from its own (`AssetMismatch`).
+
+## Check a source
+
+Before you open a position, check what the vault earns from:
+
+<Code code={source} lang="ts" title="examples/check-a-yield-source.ts" />
+
+```sh
+pnpm tsx examples/check-a-yield-source.ts 0x78075C631D41AF72c69e34120d5C33cDC7A66A71
+```
+
+```text
+vault 0x78075C631D41AF72c69e34120d5C33cDC7A66A71: asset 0x97143B771D34ddb9130b807b135Ae675A5a963CA, source 0x9f9271A64A1e3B28Ca5b9461C7E38e711D3F7BCB
+source holds the same asset: true
+simulated rate: 4.29% a year
+```

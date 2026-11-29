@@ -1,0 +1,45 @@
+---
+title: Sign and relay a spend
+description: Your agent signs a payment with its ML-DSA-87 key. Anyone submits it. The vault checks the key, the signature and the budget.
+---
+
+import { Code } from "@astrojs/starlight/components";
+import source from "../../../../examples/sign-and-relay-a-spend.ts?raw";
+import network from "../../../../examples/lib/network.ts?raw";
+
+A spend pays an amount from the position to one recipient, with a 32-byte `ref` that says what it paid for. The agent signs it. Anyone can submit the signature: a payment service, your backend, the recipient. The agent needs no gas and no EVM window.
+
+## What the agent signs
+
+`prepareAction` reads the position's nonce and the chain's clock, then asks the vault for the exact bytes to sign:
+
+```text
+abi.encode(keccak256("Perennial.Action"), chainId, vault, positionId,
+           uint8(Spend), nonce, deadline, keccak256(abi.encode(to, amount, ref)))
+```
+
+So a signature is valid once, for one payment, on one position of one vault on one chain, until its deadline (10 minutes by default). A relayer cannot change the recipient, the amount or the `ref`.
+
+## The code
+
+<Code code={source} lang="ts" title="examples/sign-and-relay-a-spend.ts" />
+
+```sh
+pnpm tsx examples/sign-and-relay-a-spend.ts 2
+```
+
+```text
+position 2 paid 0.010000 to 0x90F7…b906: 0x…
+```
+
+## Where the signature comes from
+
+`agent.sign` is set up in the shared file. On the testnet it is real ML-DSA-87, with the secret key derived from the agent's phrase by `@qorechain/sdk`. Locally it is the stand-in.
+
+<Code code={network} lang="ts" title="examples/lib/network.ts" mark={["function mldsaSign", "pqcSign(secretKey, hexToBytes(message))"]} />
+
+## Things to know
+
+- **One nonce per position.** Spends are strictly sequential. Prepare, sign and submit one before preparing the next.
+- **Gas.** A spend paid from the buffer costs less than one that draws on principal, which redeems from the yield source. Give relayers about 450,000 gas, or [fund the position](/guides/fund-a-position/) so spends come from the buffer.
+- **Errors.** `BudgetExceeded` means the window has less left than the amount; `PQCSignatureInvalid` that the signature does not match the agent's key and these exact parameters. See [errors](/reference/errors/).

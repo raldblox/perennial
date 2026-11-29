@@ -1,0 +1,36 @@
+---
+title: Top up and close
+description: Add principal to a position, and close it with your ML-DSA-87 signature to take the principal back.
+---
+
+import { Code } from "@astrojs/starlight/components";
+import source from "../../../../examples/top-up-and-close.ts?raw";
+
+**Top up** adds principal. Anyone may; it needs no signature.
+
+**Close** ends the position. The principal returns to the owner and the buffer goes to the agent. It needs the owner's ML-DSA-87 signature, and works only if the owner kept the right to close at opening. Anyone may submit the signature; the money still goes to the owner.
+
+Close is also how you stop a compromised agent key: only the agent's key can change the heirs, so closing is your one lever.
+
+<Code code={source} lang="ts" title="examples/top-up-and-close.ts" />
+
+```sh
+pnpm tsx examples/top-up-and-close.ts 2 0.5
+```
+
+```text
+approved 0.500000: 0x…
+topped up position 2 by 0.500000: 0x…
+closed position 2: 0x…
+closed true; principal left 0.000000
+```
+
+## Changing the budget
+
+A position's terms are fixed. To change the limit, close the position and open a new one. If the owner did not keep the right to close, the principal stays in the position for good, and only its income is ever paid.
+
+## If the close fails
+
+- `CloseNotAllowed`: the position was opened with `ownerCanClose: false`.
+- `PQCSignatureInvalid`: the signature is not the owner's key over this exact action, nonce and deadline. Prepare it again; another signed action may have used the nonce.
+- `ReserveExhausted` (testnet sources): the simulated source's reserve is short. See [the testnet vaults](/concepts/testnet-vaults/).

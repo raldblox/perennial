@@ -1,0 +1,35 @@
+---
+title: Read the budget and the ledger
+description: What a position holds, what the agent may still spend, and every event of its history. No account needed.
+---
+
+import { Code } from "@astrojs/starlight/components";
+import source from "../../../../examples/read-budget-and-ledger.ts?raw";
+
+`readPosition` returns the position's state, its heirs, its pending yield and what is left of the current budget window. `spendableNow` turns that into one number: what a spend could take right now.
+
+The ledger is the vault's events for the position: `Opened`, `Funded`, `Spent` (with its `ref`), `PrincipalDrawn`, `Harvested`, `Compounded`, `CheckedIn`, `Closed` and the rest. Every row has its transaction hash.
+
+<Code code={source} lang="ts" title="examples/read-budget-and-ledger.ts" />
+
+```sh
+pnpm tsx examples/read-budget-and-ledger.ts 2
+```
+
+```text
+position 2: owner 0xf39F…2266, agent 0x7099…79C8
+  principal 1.000000, buffer 0.040000, pending yield 0.000000
+  budget 0.100000 per 86400 s; spendable now 0.090000
+  nonce 1, closed false, succeeded false
+  block 13 HeirsSet 0x…
+  block 13 Opened 1.000000 0x…
+  block 15 Funded 0.050000 0x…
+  block 16 CheckedIn 0x…
+  block 16 Spent 0.010000 to 0x90F7…b906 0x…
+```
+
+## On the testnet
+
+The public RPC answers `eth_getLogs` for at most 10,000 blocks per request, so the example reads in steps. It reads the last 40,000 blocks; widen `start` to the vault's deployment block for the full history ([addresses](/reference/addresses/)). The RPC times out at busy times, so retry a range that fails, and split it if it keeps failing.
+
+A service you pay can find its payments the same way: filter `Spent` by `to`, and match `ref` to the request it charged for.

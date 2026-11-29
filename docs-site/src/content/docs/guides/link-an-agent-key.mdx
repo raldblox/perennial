@@ -1,0 +1,35 @@
+---
+title: Link an agent key with spending rules
+description: Add a second, chain-enforced limit on the agent's own account, independent of the vault.
+---
+
+import { Code } from "@astrojs/starlight/components";
+import source from "../../../../examples/link-an-agent-key.ts?raw";
+
+The vault limits what leaves a position. QoreChain can add a second limit on the agent's own account. You link an extra key to the account, with a spending rule the chain enforces on every transaction that key signs. The two limits are independent: a bug in one does not lift the other.
+
+In this example the rule allows:
+
+- one asset, fUSD;
+- one call, the ERC-20 `transfer`;
+- at most 0.01 per call and 1 per UTC day;
+- for 30 days, after which the link expires.
+
+The agent proves it holds the key it links, so nobody can link a key they do not control.
+
+<Code code={source} lang="ts" title="examples/link-an-agent-key.ts" />
+
+```sh
+pnpm tsx examples/link-an-agent-key.ts qor1… 0.01 1
+```
+
+```text
+chain qorechain-diana; /qorechain.abstractaccount.v1.MsgUpdateSpendingRules, /qorechain.abstractaccount.v1.MsgRegisterAuthenticator
+dry run: proof and rule checked, nothing sent
+```
+
+This is a dry run: it builds both messages with an ephemeral key and checks the proof and the rule. To link for real, sign and broadcast the two messages as the account, in one hybrid transaction, with `EthNativeSigner` from `@qorechain/sdk`. Keep the agent's key in your secret store, never in code.
+
+## When to use it
+
+Use the vault's budget alone when the agent only pays from a position. Add a linked key when the agent's account also holds funds of its own, so a leaked key cannot move more than the rule allows.

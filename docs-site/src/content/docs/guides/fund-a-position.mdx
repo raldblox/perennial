@@ -1,0 +1,28 @@
+---
+title: Fund a position
+description: Pay income into a position's buffer. Anyone may.
+---
+
+import { Code } from "@astrojs/starlight/components";
+import source from "../../../../examples/fund-a-position.ts?raw";
+
+`fund` pays into the position's buffer: the income the agent spends first. You can fund it, or a customer of your agent, a grant, a revenue share. Funding needs no signature, because it only adds.
+
+If the buffer then holds more than the position's `bufferCap`, the excess compounds into principal.
+
+<Code code={source} lang="ts" title="examples/fund-a-position.ts" />
+
+```sh
+pnpm tsx examples/fund-a-position.ts 2 0.05
+```
+
+```text
+approved 0.050000: 0x…
+funded position 2 with 0.050000: 0x…
+```
+
+## Why fund before spending
+
+In budget mode, a spend uses the buffer first and draws on principal only for the rest. Drawing on principal redeems shares from the yield source, which costs more gas. On the testnet, a relayer that sent a principal-drawing spend with a 350,000 gas limit ran out of gas (transaction `0xbacd85244ff115139ef555e01ab93fa42e09ffc2cf8c1bc497453c53eca75d26`). Paid from the buffer, the same calls settled. Fund the buffer, or give relayers more gas.
+
+The vault refuses tokens that charge a fee on transfer (`UnsupportedToken`).
