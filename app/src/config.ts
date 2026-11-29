@@ -83,6 +83,7 @@ export const config = {
   swapPoolId: env("VITE_SWAP_POOL_ID") ?? "2",
   /** Source code of the deployed contracts, for "read the code" links. */
   sourceUrl: env("VITE_SOURCE_URL") ?? "https://github.com/raldblox/perennial",
+  docsUrl: env("VITE_DOCS_URL") ?? "https://perennial-docs.vercel.app",
   /**
    * The QoreX handle registry, for paying or naming an @handle. QoreX and the
    * dashboard have its address and ed25519 key built in; they are not

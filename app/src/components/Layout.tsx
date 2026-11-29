@@ -57,6 +57,9 @@ export function Layout({ route, children }: { route: Route; children: ReactNode 
             <NavLink to={{ name: "positions", vault: config.defaultVault }} current={route.name === "positions" || route.name === "position"}>
               {nav.positions}
             </NavLink>
+            <a href={config.docsUrl} target="_blank" rel="noreferrer">
+              {nav.docs}
+            </a>
           </nav>
           <div className="site-account">
             {account ? (
@@ -104,6 +107,12 @@ export function Layout({ route, children }: { route: Route; children: ReactNode 
             <dd>
               <a href={config.sourceUrl} target="_blank" rel="noreferrer">
                 {config.sourceUrl.replace(/^https:\/\//, "")}
+              </a>
+            </dd>
+            <dt>{footer.docs}</dt>
+            <dd>
+              <a href={config.docsUrl} target="_blank" rel="noreferrer">
+                {config.docsUrl.replace(/^https:\/\//, "")}
               </a>
             </dd>
           </dl>

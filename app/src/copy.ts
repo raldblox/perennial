@@ -20,6 +20,7 @@ export const nav = {
   overview: "Overview",
   open: "Fund an agent",
   positions: "Positions",
+  docs: "Docs",
   skip: "Skip to content",
   source: "Source",
 } as const;
@@ -246,7 +247,8 @@ export const footer = {
   line: "Open source under the MIT licence. Testnet only. Unaudited. Yield simulated.",
   explorer: "The QoreChain explorer opens on mainnet: use its Testnet switch. It does not look up EVM transaction hashes yet, so this page shows them in full.",
   asset: "Asset",
-  code: "Code and documentation",
+  code: "Code",
+  docs: "Developer docs",
 } as const;
 
 export const common = {
