@@ -1,0 +1,93 @@
+---
+title: How it works
+description: Positions, the buffer, budget mode, signed actions and succession, in one page and one diagram.
+---
+
+A **vault** is one contract bound to one asset and one yield source. It holds many **positions**. Each position has an owner, who deposited, and a beneficiary, usually an AI agent's account.
+
+<figure class="diagram" tabindex="0">
+  <svg viewBox="0 0 760 330" role="img" aria-labelledby="flow-title flow-desc" xmlns="http://www.w3.org/2000/svg">
+    <title id="flow-title">How money moves through a position</title>
+    <desc id="flow-desc">The owner deposits principal into the yield source. Yield and income from anyone collect in the buffer. The agent signs a spend; a relayer submits it; the vault pays the recipient from the buffer, then from principal in budget mode, within the window's budget. The owner can close and take the principal back.</desc>
+    <defs>
+      <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+        <path d="M0 0 L10 5 L0 10 z" fill="currentColor" />
+      </marker>
+    </defs>
+    <g fill="none" stroke="currentColor" stroke-width="1.5">
+      <rect x="20" y="30" width="130" height="54" rx="8" />
+      <rect x="20" y="240" width="130" height="54" rx="8" />
+      <rect x="250" y="20" width="260" height="290" rx="12" stroke-dasharray="5 4" />
+      <rect x="280" y="60" width="200" height="60" rx="8" />
+      <rect x="280" y="200" width="200" height="60" rx="8" />
+      <rect x="610" y="30" width="130" height="54" rx="8" />
+      <rect x="610" y="140" width="130" height="54" rx="8" />
+      <rect x="610" y="250" width="130" height="54" rx="8" />
+    </g>
+    <g fill="currentColor" font-family="inherit" font-size="14" text-anchor="middle">
+      <text x="85" y="62">Owner</text>
+      <text x="85" y="264">Anyone</text>
+      <text x="85" y="282" font-size="11" opacity="0.75">income, top-ups</text>
+      <text x="380" y="42" font-size="12" opacity="0.75">Position</text>
+      <text x="380" y="86">Principal</text>
+      <text x="380" y="104" font-size="11" opacity="0.75">shares in the yield source</text>
+      <text x="380" y="226">Buffer</text>
+      <text x="380" y="244" font-size="11" opacity="0.75">income, spent first</text>
+      <text x="675" y="54">Agent</text>
+      <text x="675" y="72" font-size="11" opacity="0.75">signs, ML-DSA-87</text>
+      <text x="675" y="164">Relayer</text>
+      <text x="675" y="182" font-size="11" opacity="0.75">submits, pays gas</text>
+      <text x="675" y="274">Recipient</text>
+      <text x="675" y="292" font-size="11" opacity="0.75">paid, with a ref</text>
+    </g>
+    <g fill="none" stroke="currentColor" stroke-width="1.5" marker-end="url(#arrow)">
+      <path d="M150 57 L278 85" />
+      <path d="M150 267 L278 235" />
+      <path d="M380 122 L380 198" />
+      <path d="M675 86 L675 138" />
+      <path d="M610 167 L512 167" />
+      <path d="M482 245 L608 270" />
+    </g>
+    <g fill="currentColor" font-size="11" text-anchor="middle" opacity="0.85">
+      <text x="200" y="58">deposit</text>
+      <text x="205" y="242">fund</text>
+      <text x="420" y="150">yield,</text>
+      <text x="420" y="164">harvest</text>
+      <text x="345" y="165">draw in</text>
+      <text x="345" y="179">budget mode</text>
+      <text x="634" y="116" text-anchor="end">signed spend</text>
+      <text x="560" y="158">spend()</text>
+      <text x="545" y="246">pays</text>
+    </g>
+  </svg>
+</figure>
+
+## The money
+
+- **Principal** is the deposit. The vault puts it in the yield source and holds the shares.
+- **Buffer** is income: harvested yield, and anything paid in with `fund`. Spends and claims take from it first. The **buffer cap** limits it; anything above the cap compounds into principal.
+- **Budget mode**, chosen at opening, lets spends and claims also draw on principal, within a budget: at most `payoutAmount` per `payoutInterval`, across all spends and claims. Unused budget does not carry over. Without budget mode, the principal is never paid out.
+
+## The keys
+
+Every action that moves money to someone, or changes who may, needs an **ML-DSA-87 signature** by the role's key. The vault checks it in the contract, against the key the chain holds for that account.
+
+| Action | Signed by | Who may submit |
+|---|---|---|
+| `spend` | beneficiary | anyone |
+| `claim`, `checkIn`, `setHeirs` | beneficiary | anyone |
+| `closeByOwner` | owner, if the right was kept | anyone |
+| `open`, `topUp`, `fund` | nobody: the sender pays | the sender |
+| `harvest`, `triggerSuccession`, `distribute` | nobody | anyone |
+
+The signed message binds the chain, the vault, the position, the action, the position's nonce, a deadline and a hash of the parameters. Each signature works once.
+
+The account's ordinary secp256k1 key only pays the transaction fee. It authorises nothing in the vault.
+
+## Succession
+
+Every signed action of the beneficiary counts as proof of life. If the beneficiary is silent for the check-in period plus the grace period, anyone may trigger succession. The position then pays its heirs on schedule, and the heirs can never be changed again. A position without heirs never succeeds.
+
+## Contract model
+
+`PerennialVault` is not upgradeable and has no admin. Its asset and source are immutable. Positions are numbered from 1 and never deleted; a closed position stays readable. See the [contract reference](/reference/contract/) for every function, event and error.

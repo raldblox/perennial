@@ -1,0 +1,30 @@
+---
+title: The three testnet vaults
+description: Same contract, three simulated yield sources. What each is for, and what is simulated.
+---
+
+Perennial runs on the QoreChain testnet (`qorechain-diana`, EVM chain id 9800) as three vaults. They run the same contract; only the yield source differs. **Every rate is simulated.** Each source is a test contract that pays from a reserve the deployer funded. Nothing on QoreChain pays a return a contract can collect today.
+
+| Vault | Address | Its source pays | Use it for |
+|---|---|---|---|
+| No yield | `0x76DAC5461fF361f911e5F39810c9455a6180C180` | nothing | Budget mode as it would run on QoreChain today: the agent spends the deposit, within its limit. The default in the examples. |
+| Simulated 4.29% | `0x78075C631D41AF72c69e34120d5C33cDC7A66A71` | 4.29% a year | Planning. It is Aave v3 USDC's 30-day mean on Ethereum on 16 November 2026: a reference for a deployment on a chain with lending markets, not a return. |
+| Accelerated demo | `0x496AAa4D585B97c8a26095D97Af4bBfAd473798c` | 15,768% a year | Demonstrations only. A 20 fUSD deposit visibly pays several 0.002 fUSD calls a minute. **Never a return.** |
+
+All three hold fUSD, the ERC-20 at `0x97143B771D34ddb9130b807b135Ae675A5a963CA`, with 6 decimals.
+
+## The accelerated vault
+
+Its rate is set so a small deposit earns enough, fast enough, to watch an agent pay for inference from yield alone. Its reserve drains at that speed. When the reserve is short, withdrawals revert with `ReserveExhausted`, and harvest, claim and close revert with them, until someone refills it.
+
+Its position 1 is a live demonstration: 20 fUSD, budget mode, 1 fUSD per week, left open so you can read a real budget. See the [testnet quickstart](/getting-started/quickstart-testnet/) and the [recorded run](/proof/testnet-run/).
+
+## What is simulated, and what is not
+
+| Real on the testnet | Simulated |
+|---|---|
+| The vault contract, as deployed from the repository | The yield: every source is `MockYieldSource` |
+| ML-DSA-87 verification and the key registry (chain precompiles) | The rate, paid from a funded reserve |
+| Every signature, transaction and event | fUSD's value: a test token |
+
+In the [local quickstart](/getting-started/quickstart-local/), the precompiles are simulated too: anvil has none, so stand-ins hash a secret with the message instead of running ML-DSA-87.

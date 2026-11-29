@@ -1,0 +1,45 @@
+---
+title: Security model
+description: What each key can and cannot do, what Perennial trusts, and where it is weak.
+---
+
+## What each key can do
+
+| Key | Can | Cannot |
+|---|---|---|
+| **Agent's ML-DSA-87 key** (beneficiary) | Spend to any address, within the budget. Claim, check in, change heirs. | Exceed `payoutAmount` per window. Touch principal outside budget mode. Close the position. |
+| **Owner's ML-DSA-87 key** | Close the position, if the right was kept: principal to the owner, buffer to the agent. | Spend, claim or change heirs. Raise the budget. |
+| **Any secp256k1 key** (the classical one) | Pay fees. Do what anyone can: harvest, top up, fund, trigger succession after the deadline, distribute. | Authorise anything in the vault. |
+| **Heirs** | Receive payouts after succession. They sign nothing. | Anything else. |
+
+The worst case for a stolen agent key: it spends what the current window allows, to any address. Without budget mode, at most the buffer. You stop it by closing the position, so **keep the right to close** when you fund an agent.
+
+## Why post-quantum
+
+An attacker who recovers an account's secp256k1 key, with a quantum computer or otherwise, gains nothing inside the vault. Every action is checked against the account's ML-DSA-87 key (FIPS 204), which the chain holds.
+
+One dependency is outside Perennial. The vault reads the key at call time. If the chain ever let a classical signature alone replace an existing ML-DSA-87 key, an attacker with the classical key could install their own. The protection assumes the chain refuses that.
+
+## What Perennial trusts
+
+1. QoreChain's `pqcVerify` and `pqcKeyStatus` precompiles answer truthfully, and ML-DSA-87 is secure.
+2. The chain admits an EVM transaction only from an account with a registered key and an open EVM window.
+3. The yield source returns at least the principal on redemption. It is fixed at deployment; a vault is only as safe as its source.
+4. The asset is a plain ERC-20. Fee-on-transfer tokens are refused; rebasing tokens are not supported.
+5. Block time is close to real time. Deadlines are minutes and periods are days.
+
+## Relayers
+
+A relayer can delay a signed action until its deadline, or never submit it. It cannot change a spend's recipient, amount or reference: the signature covers them. Submitting the same signature first changes nothing; the money goes where it was signed to, once.
+
+Spends share the position's nonce, so they are sequential. A withheld spend blocks the ones signed after it until its deadline passes.
+
+## Limits
+
+- Testnet only. The precompiles are not active on QoreChain mainnet.
+- Two AI contract reviews, no external audit. See [the audit page](/proof/audit/).
+- Simulated yield on every testnet vault.
+- A position opened without the right to close is permanent.
+- Succession cannot be undone.
+
+The full threat model is [`docs/threat-model.md`](https://github.com/raldblox/perennial/blob/main/docs/threat-model.md).
