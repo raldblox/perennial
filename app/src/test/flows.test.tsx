@@ -41,7 +41,7 @@ beforeEach(() => go("#/"));
 describe("overview", () => {
   it("leads with the budget and its limits", async () => {
     renderWith(<App />, fakeClient(state()));
-    expect(screen.getByRole("heading", { level: 1, name: "An inference budget your agent spends and nobody can steal." })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 1, name: "Fund it once. It keeps paying." })).toBeInTheDocument();
     expect(screen.getByText("28.5 years / indefinitely")).toBeInTheDocument();
     // The calculator starts at 0%, this chain today: 500 fUSD at one 0.002 call an hour lasts 28.5 years.
     expect(screen.getByTestId("calc-result")).toHaveTextContent("28.5years");

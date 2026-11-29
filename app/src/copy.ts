@@ -12,7 +12,7 @@ import type { Phase } from "./lib/schedule";
 
 export const brand = {
   name: "Perennial",
-  descriptor: "An inference budget your agent spends and nobody can steal.",
+  descriptor: "Fund it once. It keeps paying.",
   network: "Testnet",
 } as const;
 
@@ -45,10 +45,13 @@ export const vaultNames: Record<VaultId, { name: string; rate: string; note: str
 
 export const hero = {
   label: "QoreChain testnet · ML-DSA-87 authorisation · yield optional, simulated",
-  headlineLines: ["An inference budget your agent spends", "and nobody can steal."],
-  headline: "An inference budget your agent spends and nobody can steal.",
-  lede:
-    "Give an AI agent money for model calls without handing it a wallet. The agent pays each call with its own post-quantum key, inside a spending limit the contract enforces. A stolen agent key can spend only up to that limit; a classical key broken by a quantum computer moves nothing. Put the budget in a yield vault and, once the yield covers the spend, it lasts indefinitely.",
+  headlineLines: ["Fund it once.", "It keeps paying."],
+  headline: "Fund it once. It keeps paying.",
+  lede: "An inference budget your agent spends and nobody can steal, renewing from yield, safe after Q-Day.",
+  story:
+    "In a yield vault the agent spends only what the deposit earns, so the budget renews every period, indefinitely while the yield covers the spend. Every instruction needs an ML-DSA-87 signature checked in the contract: a classical key recovered by a quantum computer moves nothing, and with no admin and no upgrade path, nobody can switch it off. If the agent stops, the budget passes to its heirs.",
+  condition:
+    "On the testnet the yield is simulated. QoreChain pays none today, so budget mode spends the deposit itself, at a capped rate.",
   primary: "Fund an agent",
   secondary: "See a position",
   example: {

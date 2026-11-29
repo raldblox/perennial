@@ -17,6 +17,10 @@ function Hero() {
             ))}
           </h1>
           <p className="lede">{hero.lede}</p>
+          <p style={{ marginTop: "var(--space-5)" }}>{hero.story}</p>
+          <p className="small muted" style={{ marginTop: "var(--space-4)" }}>
+            {hero.condition}
+          </p>
           <div className="row actions">
             <a className="button primary" href={href({ name: "open", vault: config.defaultVault })}>
               {hero.primary}

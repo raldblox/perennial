@@ -8,7 +8,7 @@ import { Positions } from "./pages/Positions";
 import { href, useRoute } from "./router";
 
 const TITLES = {
-  overview: "Perennial · An inference budget your agent spends and nobody can steal",
+  overview: "Perennial · Fund it once. It keeps paying.",
   open: "Fund an agent · Perennial",
   positions: "Positions · Perennial",
   "not-found": "Not found · Perennial",
