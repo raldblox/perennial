@@ -1,0 +1,35 @@
+{
+  "name": "perennial-docs",
+  "private": true,
+  "type": "module",
+  "description": "Developer documentation for Perennial: an inference budget an AI agent spends with ML-DSA-87 signatures.",
+  "license": "MIT",
+  "scripts": {
+    "dev": "astro dev",
+    "build": "astro build",
+    "preview": "astro preview",
+    "typecheck": "tsc -p examples/tsconfig.json",
+    "contract-ref": "tsx scripts/contract-reference.ts",
+    "local-chain": "tsx scripts/local-chain.ts",
+    "quickstart": "tsx examples/quickstart-local.ts"
+  },
+  "dependencies": {
+    "@astrojs/starlight": "0.43.1",
+    "@noble/curves": "^2.4.0",
+    "@pq-apps/perennial": "0.1.0",
+    "@qorechain/sdk": "0.14.0",
+    "astro": "7.4.13",
+    "sharp": "0.35.5",
+    "starlight-links-validator": "0.27.0",
+    "starlight-typedoc": "0.23.3",
+    "typedoc": "0.28.20",
+    "typedoc-plugin-markdown": "4.14.1",
+    "viem": "2.53.1"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.5",
+    "tsx": "4.21.0",
+    "typescript": "5.9.3"
+  },
+  "packageManager": "pnpm@10.28.2"
+}

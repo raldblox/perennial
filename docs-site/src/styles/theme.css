@@ -1,0 +1,25 @@
+/* Perennial's accent on Starlight's defaults: ink blue in light, a lighter blue in dark. */
+:root {
+  --sl-color-accent-low: #1b2652;
+  --sl-color-accent: #6f86e8;
+  --sl-color-accent-high: #dfe5fb;
+}
+:root[data-theme="light"] {
+  --sl-color-accent-low: #e6e9f6;
+  --sl-color-accent: #2a44b8;
+  --sl-color-accent-high: #1b2a6b;
+}
+
+/* The one diagram (concepts/how-it-works): drawn in currentColor, so it follows the theme. */
+.diagram {
+  margin: 1.5rem 0;
+  color: var(--sl-color-white);
+  /* On a phone the figure scrolls on its own, so its labels stay readable. */
+  overflow-x: auto;
+}
+.diagram svg {
+  width: 100%;
+  min-width: 600px;
+  height: auto;
+  max-width: 760px;
+}
