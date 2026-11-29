@@ -1,12 +1,17 @@
 # Perennial
 
 [![contracts](https://github.com/raldblox/perennial/actions/workflows/contracts.yml/badge.svg)](https://github.com/raldblox/perennial/actions/workflows/contracts.yml)
+[![docs](https://github.com/raldblox/perennial/actions/workflows/docs.yml/badge.svg)](https://github.com/raldblox/perennial/actions/workflows/docs.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![Built on QoreChain](https://build.qorechain.io/badge/perennial.svg)](https://build.qorechain.io/p/perennial)
 
 ![Perennial: an inference budget an agent spends and nobody can steal](docs/assets/cover.png)
 
 **An inference budget your AI agent spends and nobody can steal.**
+
+**Developer docs: [perennial-docs.vercel.app](https://perennial-docs.vercel.app)**: a
+local quickstart with no account and no funds, a guide per task, the API of
+`@pq-apps/perennial`, and the contract reference.
 
 ## Who it is for
 
@@ -351,7 +356,7 @@ docs/
   deployments.md                  addresses, transactions, compiler settings
   threat-model.md                 assets, actors, trust, limitations
   AUDIT.md                        AI contract review record, both stages
-  agents.md                       setting up an agent end to end
+  agents.md                       setting up an agent: points to the docs site
   cbom/                           QoreScan cryptographic bill of materials
   decisions/                      design decisions
 ```
