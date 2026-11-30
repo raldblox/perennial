@@ -22,6 +22,8 @@ yield, safe after Q-Day. It lasts in two ways:
 
 If the agent stops, the budget passes to its heirs.
 
+**Demo video (2:12): <https://youtu.be/3nh0klpovNE>**: the live app funding an agent, the agent paying on the testnet, and an overspend refused.
+
 **Developer docs: [perennial-docs.vercel.app](https://perennial-docs.vercel.app)**: a
 local quickstart with no account and no funds, a guide per task, the API of
 `@pq-apps/perennial`, and the contract reference.
