@@ -171,6 +171,24 @@ encrypted inference); the native AMM (QOR to fUSD); fUSD; account-abstraction
 spending rules for agent keys (decision 009); QoreX @handles; the Asset Kit;
 QoreScan.
 
+### Where `pqcVerify` runs
+
+Every instruction a position accepts (`spend`, `claim`, `checkIn`, `setHeirs`
+and `closeByOwner`) goes through one private function,
+[`_authorize`](https://github.com/raldblox/perennial/blob/de4fbf1fc1008efab303be41a76270ae1e5f56e6/contracts/src/PerennialVault.sol#L542-L554). It builds the action message
+(position, action, nonce, deadline, parameters) and calls
+[`PQCAuth.requireSignature`](https://github.com/raldblox/perennial/blob/de4fbf1fc1008efab303be41a76270ae1e5f56e6/contracts/src/libraries/PQCAuth.sol#L60-L73), which reads
+the signer's proven ML-DSA-87 key from the `pqcKeyStatus` precompile
+(`0x…0a02`) and checks the signature with the `pqcVerify` precompile
+(`0x…0a01`). A missing key, a key without proof of possession or a bad
+signature reverts; `msg.sender` is never trusted. The constructor refuses to
+deploy where the precompiles are absent
+([`requireAvailable`](https://github.com/raldblox/perennial/blob/de4fbf1fc1008efab303be41a76270ae1e5f56e6/contracts/src/PerennialVault.sol#L182)).
+
+On the testnet, the agent's `spend` of 0.002 fUSD from the demo vault
+`0x496AAa4D585B97c8a26095D97Af4bBfAd473798c` ran this check:
+`0x86ed058557f1e7a5da22bff43939df17e81dfeee458916b6e51df95c0c71c99d`.
+
 ### Money in, money out
 
 - **Principal**: `open` deposits it, and `topUp` adds to it. Anyone may top up
